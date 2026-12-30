@@ -35,7 +35,7 @@ AI 味：85.1 / 100    一眼 AI：结构、用词、节奏三样都在报警
 
 | | 常见的「去 AI 味」prompt | 这个 skill |
 | --- | --- | --- |
-| 输出 | 一段改写后的文字 | 分数 + 六个维度 + 逐句证据 + 改写 |
+| 输出 | 一段改写后的文字 | 分数 + 七个维度 + 逐句证据 + 改写 |
 | 判断 | 靠模型自己说「更像人了」 | 确定性脚本，同一输入永远同一分数 |
 | 可比较 | 不能 | 改前改后可以量化，能进 CI |
 | 可解释 | 不能 | 每个扣分点都指向具体词、具体句 |
@@ -76,7 +76,18 @@ python scripts/ai_tell.py draft.md --lang en
 
 退出码：`0` 正常 / `1` 触发 `--fail-over` / `2` 文件错误或文本过短。
 
-## 六个维度
+## 离线查看与对比
+
+```bash
+python scripts/ai_tell.py examples/fixtures/ai_draft.txt --json > before.json
+python scripts/ai_tell.py examples/fixtures/human_draft.txt --json > after.json
+```
+
+双击打开仓库里的 [tools/report.html](tools/report.html)，先拖入 `before.json`，再拖入 `after.json`。手机上点「导入 JSON」选文件。页面只在本机读取结果，无需安装依赖或联网。
+
+导入多份时，默认用第一份和最后一份对比。用下拉框切换稿件，或点「⇄」交换。箭头表示当前稿相对对比稿的分数变化，证据来自当前稿。缺失维度标为「无数据」，不按零分算。
+
+## 七个维度
 
 | 维度 | 权重 | 抓什么 |
 | --- | --- | --- |
@@ -128,6 +139,8 @@ ai-tell/
 │   └── rewrite-playbook.md       # 七个动作 + 30 组前后对照
 ├── scripts/
 │   └── ai_tell.py                # 零依赖检测器（引号遮蔽 / 双模式 / CI 阈值）
+├── tools/
+│   └── report.html               # 离线查看 JSON 报告和对比稿件
 ├── examples/
 │   └── 01-before-after.md        # 85.1 → 0.0 完整对照 + 逐条改动说明
 └── .github/workflows/ci.yml      # frontmatter + 编译 + 冒烟 + 死链检查
