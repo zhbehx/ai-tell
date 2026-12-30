@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>AI 味检测报告 · ai-tell</title>
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0; background: #eef1f5; color: #152236;
+    font: 15px/1.6 system-ui, "Microsoft YaHei", sans-serif;
+    font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+  }
+  main { width: min(960px, 93%); margin: 0 auto; padding: 32px 0; }
+  header, .controls, .legend, .score { display: flex; align-items: center; gap: 12px; }
+  header { flex-wrap: wrap; margin-bottom: 24px; }
+  h1, h2, p, dl, dd { margin: 0; }
+  h1 { font-size: 18px; margin-right: auto; }
+  h1 b { border-left: 6px solid #ef5349; padding-left: 10px; margin-right: 12px; font-size: 23px; }
+  h2 { font-size: 18px; }
+  button, select {
+    font: inherit; color: inherit; padding: 9px 14px; cursor: pointer;
+    border: 1px solid #ccd4e0; border-radius: 9px; background: white;
+  }
+  button:hover, select:hover { border-color: #64748b; }
+  #open { color: white; background: #152236; border-color: transparent; }
+  #open:hover { background: #2e435f; }
+  button:disabled { opacity: .5; cursor: default; }
+  #empty {
+    text-align: center; padding: 64px 18px; background: #fff;
+    border: 2px dashed #b5c1d1; border-radius: 20px;
+  }
+  #empty svg { color: #15845c; }
+  #empty h2 { font-size: clamp(20px, 4vw, 28px); margin: 14px 0 6px; }
+  #empty p, footer, .controls, #none { color: #52627a; }
+  code { display: inline-block; background: #eef1f5; margin-top: 24px; padding: 10px; border-radius: 8px; }
+  body.drag main { outline: 3px dashed #15845c; outline-offset: 4px; }
+  #message:not(:empty) {
+    color: #863f08; background: #fff5e5; margin-bottom: 16px;
+    padding: 10px 16px; border-radius: 8px; white-space: pre-line;
+  }
+  .controls { margin-bottom: 16px; }
+  label { min-width: 0; flex: 1; font-size: 13px; }
+  select { display: block; width: 100%; margin-top: 4px; color: #152236; font-size: 16px; }
+  #swap { align-self: end; font-size: 20px; line-height: 24px; }
+  article { border-radius: 20px; overflow: hidden; background: white; box-shadow: 0 8px 32px #1722370c; }
+  #overview {
+    display: grid; grid-template-columns: 2fr 3fr; align-items: center;
+    background: #101b2d; color: white; gap: 32px; padding: clamp(20px, 4vw, 40px);
+    --accent: #73e3b2;
+  }
+  #overview.high { --accent: #ff9181; }
+  #overview.mid { --accent: #f5cc77; }
+  #overview > div { min-width: 0; }
+  #filename { font-weight: 600; }
+  #meta, #baseline, .legend { color: #bac9dd; font-size: 13px; }
+  .score { align-items: baseline; gap: 8px; color: #bac9dd; }
+  #total { color: var(--accent); font: 700 clamp(64px, 9vw, 92px)/1.25 system-ui; letter-spacing: -.05em; }
+  #baseline { margin: 2px 0 12px; }
+  #verdict { max-width: 24em; }
+  .legend { gap: 6px; margin-bottom: 10px; }
+  .legend strong { color: white; margin-right: auto; font-size: 15px; }
+  .legend span::before { content: ""; display: inline-block; height: 7px; width: 14px; border-radius: 2px; margin-right: 4px; }
+  #key::before, .bar { background: var(--accent); }
+  #baseKey::before, .old { background: #98abc5; }
+  .row {
+    display: grid; grid-template-columns: 6em minmax(0, 1fr) 3.6em;
+    align-items: center; gap: 8px; min-height: 34px; font-size: 14px;
+  }
+  .compare .row { grid-template-columns: 6em minmax(0, 1fr) 3.6em 4.5em; }
+  .row > span:not(:first-child) { text-align: right; }
+  .track { background: #2c3c55; border-radius: 2px; overflow: hidden; }
+  .track + .track { margin-top: 3px; }
+  .bar { height: 8px; }
+  .old { height: 4px; }
+  .delta { color: #bbc9dc; white-space: nowrap; }
+  .down { color: #73e3b2; }
+  .up { color: #ff9181; }
+  #evidence { padding: clamp(18px, 4vw, 36px); }
+  #none { margin-top: 12px; }
+  dl > div { display: grid; grid-template-columns: 7em 1fr; gap: 8px; padding: 14px 0; }
+  dl > div + div { border-top: 1px solid #e4eaf1; }
+  dt { font-weight: 600; }
+  dd { display: flex; flex-wrap: wrap; gap: 6px; }
+  dd span { background: #f0f4f8; padding: 2px 9px; border-radius: 5px; }
+  footer { margin-top: 18px; font-size: 13px; text-align: center; }
+  @media (max-width: 720px) {
+    main { padding: 18px 0; }
+    header { margin-bottom: 16px; gap: 8px; }
+    h1 { font-size: 16px; }
+    h1 b { font-size: 19px; margin-right: 8px; }
+    button, select { padding: 8px; }
+    #overview { grid-template-columns: 1fr; gap: 20px; padding: 20px 16px; }
+    .controls { gap: 6px; }
+    .row { font-size: 13px; gap: 5px; min-height: 31px; }
+    .compare .row { grid-template-columns: 5.4em minmax(0, 1fr) 3.1em 4em; }
+    dl > div { grid-template-columns: 1fr; }
+    #empty { padding: 40px 12px; }
+  }
+  @media (max-width: 430px) {
+    h1 { font-size: 14px; line-height: 1.3; }
+    h1 b { display: block; font-size: 17px; border-width: 4px; padding-left: 6px; margin-bottom: 2px; }
+    header button { font-size: 14px; }
+  }
+  @media print {
+    body { background: white; print-color-adjust: exact; }
+    button, .controls, #message { display: none; }
+    #overview, dl > div { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1><b>ai-tell</b> AI 味检测报告</h1>
+    <button id="clear" hidden>清空</button>
+    <button id="open">导入 JSON</button>
+    <input type="file" accept=".json,application/json" id="files" multiple hidden>
+  </header>
+  <p id="message" role="status"></p>
+  <section id="empty">
+    <svg width="68" height="60" viewBox="0 0 68 60" aria-hidden="true" stroke="currentColor" stroke-width="5" stroke-linecap="round" fill="none">
+      <path d="M7 37v12q0 5 5 5h44q5 0 5-5V37M34 5v32M22 25l12 12 12-12"/>
+    </svg>
+    <h2>将检测结果拖到这里</h2>
+    <p>也可以点击“导入 JSON”选择文件。导入多份结果，查看改稿前后各项分数的变化。</p>
+    <code>python scripts/ai_tell.py draft.md --json &gt; draft.json</code>
+  </section>
+  <div id="controls" class="controls" hidden>
+    <label>对比稿<select id="base"></select></label>
+    <button id="swap" aria-label="交换两份稿件" title="交换两份稿件">⇄</button>
+    <label>当前稿<select id="current"></select></label>
+  </div>
+  <article id="report" hidden>
+    <div id="overview">
+      <div>
+        <p id="filename"></p>
+        <p id="meta"></p>
+        <div class="score"><strong id="total"></strong> / 100</div>
+        <p id="baseline"></p>
+        <p id="verdict"></p>
+      </div>
+      <div>
+        <div class="legend">
+          <strong>维度得分</strong><span id="baseKey">对比稿</span><span id="key">当前稿</span>
+        </div>
+        <div id="chart"></div>
+      </div>
+    </div>
+    <section id="evidence">
+      <h2>当前稿命中证据</h2>
+      <dl id="list"></dl>
+      <p id="none">这份报告没有列出命中证据。</p>
+    </section>
+  </article>
+  <footer>文件仅在本机读取。分数反映文字特征，无法据此判定作者身份。</footer>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  const reports = [];
+  const record = value => value && typeof value === "object" && !Array.isArray(value);
+  const score = value => Number.isFinite(value) && value >= 0 && value <= 100;
+  const format = value => value.toFixed(1);
+
+  function valid(data) {
+    return record(data) && score(data.score) && typeof data.verdict === "string"
+      && record(data.dimensions) && Object.keys(data.dimensions).length > 0
+      && Object.values(data.dimensions).every(score)
+      && record(data.evidence) && Object.values(data.evidence).every(group =>
+        Array.isArray(group) && group.every(text => typeof text === "string"));
+  }
+
+  // All imported text, including filenames and evidence, is plain text.
+  function add(parent, tag, text = "", className = "") {
+    const el = document.createElement(tag);
+    el.textContent = text;
+    el.className = className;
+    parent.append(el);
+    return el;
+  }
+
+  function delta(parent, value, before) {
+    if (!score(value) || !score(before)) {
+      add(parent, "span", "无数据", "delta");
+      return;
+    }
+    const diff = Math.round((value - before) * 10) / 10;
+    const sign = diff > 0 ? "↑ " : diff < 0 ? "↓ " : "";
+    const color = diff > 0 ? "up" : diff < 0 ? "down" : "";
+    add(parent, "span", diff ? sign + format(Math.abs(diff)) : "持平", "delta " + color);
+  }
+
+  function bar(parent, value, old) {
+    if (!score(value)) return;
+    const track = add(parent, "div", "", "track");
+    add(track, "div", "", old ? "bar old" : "bar").style.width = value + "%";
+    track.setAttribute("aria-label", (old ? "对比稿 " : "当前稿 ") + format(value));
+    track.setAttribute("role", "img");
+    track.title = track.getAttribute("aria-label");
+  }
+
+  function render() {
+    const current = reports[$("current").value];
+    const base = reports[$("base").value];
+    $("clear").hidden = $("report").hidden = !current;
+    $("empty").hidden = !!current;
+    $("controls").hidden = reports.length < 2;
+    if (!current) return;
+
+    $("filename").textContent = current.name;
+    const length = current.lang === "en" ? current.words : current.cjk_chars;
+    const mode = current.mode === "doc" ? "技术文档" : "文章";
+    $("meta").textContent = mode + (Number.isInteger(length)
+      ? " · " + length + (current.lang === "en" ? " 个英文词" : " 个汉字") : "");
+    $("total").textContent = format(current.score);
+    $("overview").className = current.score >= 60 ? "high" : current.score >= 40 ? "mid" : "";
+    $("verdict").textContent = current.verdict;
+    $("swap").disabled = !base;
+    $("baseKey").hidden = $("baseline").hidden = !base;
+    if (base) {
+      $("baseline").textContent = "对比 " + base.name + " (" + format(base.score) + ")  ";
+      delta($("baseline"), current.score, base.score);
+      if (base.mode !== current.mode) add($("baseline"), "span", "（评分模式不同）");
+      if (base.lang && current.lang && base.lang !== current.lang) {
+        add($("baseline"), "span", "（语言不同）");
+      }
+    }
+
+    const chart = $("chart");
+    chart.replaceChildren();
+    chart.classList.toggle("compare", !!base);
+    const dims = current.dimensions;
+    const previous = base ? base.dimensions : {};
+    const keys = new Set([...Object.keys(dims), ...Object.keys(previous)]);
+    for (const key of keys) {
+      const row = add(chart, "div", "", "row");
+      const label = add(row, "span", key);
+      if (current.weights?.[key] === 0) {
+        label.textContent += " *";
+        label.title = "当前稿此项不计入总分";
+      }
+      const tracks = add(row, "div");
+      if (base) bar(tracks, previous[key], true);
+      bar(tracks, dims[key], false);
+      add(row, "span", score(dims[key]) ? format(dims[key]) : "—");
+      if (base) delta(row, dims[key], previous[key]);
+    }
+    if (Object.keys(dims).some(key => current.weights?.[key] === 0)) {
+      add(chart, "small", "* 此项不计入当前稿总分");
+    }
+
+    const list = $("list");
+    list.replaceChildren();
+    for (const [key, group] of Object.entries(current.evidence)) {
+      if (!group.length) continue;
+      const row = add(list, "div");
+      add(row, "dt", key);
+      const entries = add(row, "dd");
+      for (const item of group) add(entries, "span", item);
+    }
+    $("none").hidden = list.childElementCount > 0;
+  }
+
+  function selectReports(current, base) {
+    $("current").value = current;
+    $("base").value = base;
+    for (const option of $("base").options) option.disabled = option.value === current;
+    render();
+  }
+
+  // Some shells redirect output to UTF-16 with a byte order mark.
+  async function readReport(file) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const encoding = bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le"
+      : bytes[0] === 0xfe && bytes[1] === 0xff ? "utf-16be" : "utf-8";
+    return JSON.parse(new TextDecoder(encoding, { fatal: true }).decode(bytes));
+  }
+
+  // Keep the selection order across drops. Clearing also discards pending reads.
+  let generation = 0;
+  let queue = Promise.resolve();
+  function loadFiles(files) {
+    const batch = generation;
+    queue = queue.then(() => importBatch(files, batch));
+  }
+
+  async function importBatch(files, batch) {
+    const errors = [];
+    const start = reports.length;
+    for (const file of files) {
+      if (generation !== batch) return;
+      try {
+        const data = await readReport(file);
+        if (generation !== batch) return;
+        if (!valid(data)) throw new Error();
+        const index = String(reports.length);
+        reports.push({ ...data, name: file.name });
+        const name = reports.length + " · " + file.name;
+        $("current").add(new Option(name, index));
+        $("base").add(new Option(name, index));
+      } catch {
+        errors.push(file.name + " 无法读取，请选择 ai-tell --json 输出的文件。");
+      }
+    }
+    if (generation !== batch) return;
+    $("message").textContent = errors.join("\n");
+    if (reports.length > start) {
+      const base = start > 1 ? $("base").value : reports.length > 1 ? "0" : "";
+      selectReports(String(reports.length - 1), base);
+    }
+  }
+
+  $("open").onclick = () => $("files").click();
+  $("files").onchange = event => {
+    loadFiles(Array.from(event.target.files));
+    event.target.value = "";
+  };
+  document.ondragover = event => {
+    event.preventDefault();
+    document.body.classList.add("drag");
+  };
+  document.ondragleave = event => {
+    if (!event.relatedTarget) document.body.classList.remove("drag");
+  };
+  document.ondrop = event => {
+    event.preventDefault();
+    document.body.classList.remove("drag");
+    loadFiles(Array.from(event.dataTransfer.files));
+  };
+  $("current").onchange = () => {
+    const current = $("current").value;
+    const base = $("base").value;
+    selectReports(current, current === base ? (current === "0" ? "1" : "0") : base);
+  };
+  $("base").onchange = render;
+  $("swap").onclick = () => selectReports($("base").value, $("current").value);
+  $("clear").onclick = () => {
+    generation++;
+    queue = Promise.resolve();
+    reports.length = 0;
+    $("current").replaceChildren();
+    $("base").replaceChildren(new Option("不对比", ""));
+    $("message").textContent = "";
+    $("chart").replaceChildren();
+    $("list").replaceChildren();
+    for (const id of ["filename", "meta", "total", "baseline", "verdict"]) $(id).textContent = "";
+    render();
+  };
+  $("clear").click();
+</script>
+</body>
+</html>
